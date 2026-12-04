@@ -8,10 +8,13 @@ window.VALORES = {
     ["XIAOMI",  "REDMI 13C",       550000],
     ["XIAOMI",  "REDMI 14C",       550000],
     ["XIAOMI",  "REDMI 15C",       550000],
-    ["CUBOT",   "KINGKONG",       1000000],
-    ["CUBOT",   "KINGKONG ES3",   1000000],
-    ["CUBOT",   "KINGKONG ACE 2", 1000000],
-    ["ULEFONE", "ARMOR X16",      1200000]
+    ["CUBOT",   "KINGKONG POWER 5", 1000000],
+    ["CUBOT",   "KINGKONG ES 3",    1000000],
+    ["CUBOT",   "KINGKONG ACE 2",   1000000],
+    ["CUBOT",   "KINGKONG ACE 3",   1000000],
+    ["CUBOT",   "KINGKONG ACE 5",   1000000],
+    ["CUBOT",   "KINGKONG AX",      1000000],
+    ["ULEFONE", "ARMOR X16",        1200000]
   ],
   // Adicionales que se entregan con el equipo: [nombre, valor]
   ADICIONALES: [
