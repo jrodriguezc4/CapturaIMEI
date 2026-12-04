@@ -128,6 +128,7 @@ async function traerCambios(repo, estado, alArchivo){
     if (estado.shas[ruta] === sha) continue;
     // Firmas guardadas de los responsables (firmas/usuarios/<usuario>.png) llegan como imagen
     const datos = ruta.endsWith(".png") ? {png:"data:image/png;base64," + String(await repo.leerBlob(sha)).replace(/\s/g, "")} : await repo.leerJSON(sha);
+    if (Array.isArray(datos)) datos.forEach(e => { if (e && e.nombre) e.nombre = limpiarNombre(e.nombre); });
     await alArchivo(ruta, datos);
     estado.shas[ruta] = sha;
   }
@@ -139,6 +140,8 @@ async function traerCambios(repo, estado, alArchivo){
    Solo las entregas (ASIGNACION y REASIGNACION) reciben un número nuevo: 1, 2, 3... en el orden en que llegaron
    al repositorio. Un cambio de labor o una edición reutiliza el número de la última entrega de ese equipo.
    Devoluciones, daños y pérdidas no tienen acta. Lo que aún no se ha enviado queda al final (número provisional). */
+// Quita del nombre el texto "System.Xml.XmlElement" que quedó pegado en algunos registros de la carga inicial (diciembre 2026)
+const limpiarNombre = n => typeof n === "string" ? n.replace(/\s*SYSTEM\.XML\.XMLELEMENT\s*/gi, " ").replace(/\s+/g, " ").trim() : n;
 const ES_ENTREGA = t => t === "ASIGNACION" || t === "REASIGNACION";
 // Quién puede entregar actas y dispositivos: jefe, coordinador, analistas e ingeniero de métodos (grupo de Ingeniería de Datos)
 const PUEDE_ENTREGAR = cargo => /JEFE|COORDINADOR|ANALISTA|INGENIERO/.test(String(cargo || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase());
@@ -263,5 +266,5 @@ const MENSAJES = {
 const mensaje = e => { const m = String(e && e.message || e); return MENSAJES[m] || m; };
 
 window.Datos = {Repo, enviarEventos, traerCambios, Acceso, mensaje, nombreSeguro, bytesAb64, textoAb64, REPO_POR_DEFECTO:"jrodriguezc4/CapturaIMEI-datos",
-  ES_ENTREGA, numerarActas, numeroActa, nombrePdfActa, tituloActa, limpiarFirma, PUEDE_ENTREGAR, estadoInventario, ESTADOS_INV};
+  limpiarNombre, ES_ENTREGA, numerarActas, numeroActa, nombrePdfActa, tituloActa, limpiarFirma, PUEDE_ENTREGAR, estadoInventario, ESTADOS_INV};
 })();

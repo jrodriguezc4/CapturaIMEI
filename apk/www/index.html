@@ -442,6 +442,15 @@ async function leer(){
   try { const v = NAT && Pl.Preferences ? (await Pl.Preferences.get({key:CLAVE})).value : localStorage.getItem(CLAVE); if (v) Object.assign(E, JSON.parse(v)); } catch(_){}
   // Una sola vez (versión con actas numeradas): volver a leer todo el repositorio para conocer el orden de las actas
   if (!E.actasV){ E.actasV = 1; E.gh = {etag:null, shas:{}}; }
+  // Una sola vez: quitar "System.Xml.XmlElement" de los nombres guardados en el teléfono (error de la carga inicial)
+  if (!E.nombresV){
+    E.nombresV = 1; const L = Datos.limpiarNombre;
+    Object.values(E.personal || {}).forEach(p => p.nombre = L(p.nombre));
+    Object.values(E.vig || {}).forEach(v => v.nombre = L(v.nombre));
+    Object.values(E.hist || {}).forEach(l => l.forEach(x => x.nombre = L(x.nombre)));
+    (E.historial || []).forEach(h => h.nombre = L(h.nombre));
+    (E.cola || []).forEach(o => { if (o.datos && o.datos.nombre) o.datos.nombre = L(o.datos.nombre); });
+  }
 }
 async function guardar(){
   // Cada cambio pendiente queda marcado con su id, fecha y usuario (así no se duplica ni se confunde de dueño)
