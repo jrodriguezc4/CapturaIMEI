@@ -14,6 +14,7 @@ window.VALORES = {
     ["CUBOT",   "KINGKONG ACE 3",   1000000],
     ["CUBOT",   "KINGKONG ACE 5",   1000000],
     ["CUBOT",   "KINGKONG AX",      1000000],
+    ["CUBOT",   "KINGKONG DURA",    1200000],
     ["ULEFONE", "ARMOR X16",        1200000]
   ],
   // Adicionales que se entregan con el equipo: [nombre, valor]
