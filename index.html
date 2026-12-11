@@ -393,7 +393,7 @@ dialog.grande iframe{width:100%;height:100%;border:0;background:#777}
 const CFG = window.APP_CONFIG || {};
 const LABORES = ["Aplicador","Sanidad","Mantenimiento","Cosecha","Fertilización","Reubicado","Supervisor","Administrativo"];
 const COLORES = {"Aplicador":"#2479B8","Sanidad":"#B4235A","Mantenimiento":"#7A5AF8","Cosecha":"#D9692A","Fertilización":"#2E8B3F","Reubicado":"#0E8A8A","Supervisor":"#A15C07","Administrativo":"#5B6B61"};
-const MOVS = {ASIGNACION:"Asignación",REASIGNACION:"Asignado a otro",EDICION:"Edición",CAMBIO_LABOR:"Cambio de labor",DEVOLUCION:"Devolución a bodega",DANO:"Daño reportado",PERDIDA:"Pérdida",REPARACION:"Enviado a reparación"};
+const MOVS = {REGISTRO:"Registrado (sin asignar)",ASIGNACION:"Asignación",REASIGNACION:"Asignado a otro",EDICION:"Edición",CAMBIO_LABOR:"Cambio de labor",DEVOLUCION:"Devolución a bodega",DANO:"Daño reportado",PERDIDA:"Pérdida",REPARACION:"Enviado a reparación"};
 const LIBERA = t => t === "DEVOLUCION" || t === "PERDIDA" || t === "REPARACION";   // después de estos, el equipo queda sin trabajador
 const ES_ESTADO = t => LIBERA(t) || t === "DANO";
 // Novedades (las mismas de la APK): tipo de movimiento y estado que queda en el inventario
@@ -436,7 +436,7 @@ function estadoActual(){
     if (e.k === "asig") asig[e.id] = e;
     else if (e.k === "disp"){
       const d = disp[e.imei] || {}, c = limpio({imei2:e.imei2, serial:e.serial, marca:e.marca, modelo:e.modelo});
-      disp[e.imei] = (!d._f || e.fecha >= d._f) ? {...d, ...c, _f:e.fecha} : {...c, ...d};
+      disp[e.imei] = (!d._f || e.fecha >= d._f) ? {...d, ...c, _f:e.fecha, _u:d._u || e.usuario, _o:d._o || e.origen, _r:d._r || e.fecha} : {...c, ...d, _u:e.usuario, _o:e.origen, _r:e.fecha};
     }
     else if (e.k === "pers"){
       const p = pers[e.cedula];
@@ -620,8 +620,12 @@ async function cargar(){
     for (const r of S.datos){ r.vigente = !vistos.has(r.imei); vistos.add(r.imei); r.libre = LIBERA(r.tipo) || r.cedula === "-"; r.inv = Datos.estadoInventario(r); }
     // Equipos registrados que nunca se han asignado: cuentan como "en bodega"
     const {disp} = estadoActual();
-    S.sinAsignarLista = Object.keys(disp).filter(i => !vistos.has(i)).map(i => ({imei:i, ...disp[i]}));
-    S.sinAsignar = S.sinAsignarLista.length;
+    // Se muestran como filas "Registrado (sin asignar)" en bodega, para poder verlos, asignarlos o reportar novedades
+    const sinAsignar = Object.keys(disp).filter(i => !vistos.has(i)).map(i => { const d = disp[i];
+      return {id:"disp-" + i, imei:i, imei2:d.imei2, serial:d.serial, marca:d.marca, modelo:d.modelo, nombre:"BODEGA", cedula:"-", labor:null,
+              tipo:"REGISTRO", fecha_ingreso:d._r || d._f, usuario:d._u, origen:d._o, acta:"—", actaNum:null, vigente:true, libre:true, inv:"bodega"}; });
+    S.sinAsignar = sinAsignar.length;
+    if (sinAsignar.length) S.datos = S.datos.concat(sinAsignar).sort((a,b) => new Date(b.fecha_ingreso) - new Date(a.fecha_ingreso) || (b.actaNum || 0) - (a.actaNum || 0));
     $("#actualizado").textContent = "Actualizado " + new Date().toLocaleTimeString("es-CO",{hour:"2-digit",minute:"2-digit"});
     pintar();
     await cargarPersonal();
@@ -655,7 +659,7 @@ function claveEquipo(r){
 const delEquipo = r => !S.equipo || claveEquipo(r) === S.equipo;
 // Equipos (uno por IMEI) con su estado: los asignados alguna vez (fila vigente) + los registrados que nunca se asignaron
 function equiposActuales(){
-  return [...S.datos.filter(r => r.vigente), ...(S.sinAsignarLista || []).map(d => ({...d, inv:"bodega", vigente:true, libre:true}))];
+  return S.datos.filter(r => r.vigente);      // incluye las filas "Registrado (sin asignar)"
 }
 function pintarFiltroEquipo(){
   const cuenta = {};
@@ -766,7 +770,7 @@ function pintar(){
       <td class="mono">${esc(r.imei2)}</td>
       <td class="mono">${esc(r.serial)}</td>
       <td class="mov">${esc(r.usuario)} (${r.origen==="apk"?"APK":"web"})</td>
-      <td><div class="acc">${ES_ESTADO(r.tipo) ? (r.con_foto ? '<button class="btn" data-a="foto" type="button">Ver foto</button>' : '<span class="mov">Sin acta</span>') : '<button class="btn" data-a="ver" type="button">Ver</button><button class="btn" data-a="pdf" type="button">Descargar</button>'}</div></td>
+      <td><div class="acc">${r.tipo === "REGISTRO" ? '<span class="mov">Sin acta</span>' : ES_ESTADO(r.tipo) ? (r.con_foto ? '<button class="btn" data-a="foto" type="button">Ver foto</button>' : '<span class="mov">Sin acta</span>') : '<button class="btn" data-a="ver" type="button">Ver</button><button class="btn" data-a="pdf" type="button">Descargar</button>'}</div></td>
       <td><div class="acc">${!r.vigente ? '<span class="mov">Histórico</span>'
         : (r.inv !== "activo" ? `<span class="mov" style="color:${COLOR_INV[r.inv]};font-weight:600">${esc(Datos.ESTADOS_INV[r.inv])}</span>` : "")
           + (r.inv === "bodega" ? '<button class="btn" data-a="otro" type="button">Asignar</button>' : "")
@@ -786,7 +790,7 @@ document.querySelectorAll("[data-vista]").forEach(b => b.onclick = () => {
 $("#filas").addEventListener("click", e => {
   const b = e.target.closest("button[data-a]"); if(!b) return;
   const r = S.datos.find(x => String(x.id) === b.closest("tr").dataset.id);
-  ({ver:()=>verPdf(r), pdf:async()=>(await acta(r)).save(nombrePdf(r)), foto:()=>verFoto(r), nov:()=>abrirNovedad(r), editar:()=>abrirReg(r,"EDICION"), otro:()=>abrirReg(r,"REASIGNACION")})[b.dataset.a]();
+  ({ver:()=>verPdf(r), pdf:async()=>(await acta(r)).save(nombrePdf(r)), foto:()=>verFoto(r), nov:()=>abrirNovedad(r), editar:()=>abrirReg(r,"EDICION"), otro:()=>abrirReg(r, r.tipo === "REGISTRO" ? "ASIGNACION" : "REASIGNACION")})[b.dataset.a]();
 });
 // Imágenes guardadas desde la APK (firma del trabajador y foto de evidencia)
 async function imagen(nodo, id){
@@ -806,7 +810,7 @@ let regActual = null, tipoActual = null, fechaInicial = "";
 const localISO = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0,16); };
 function abrirReg(r, tipo){
   regActual = r; tipoActual = tipo; const ed = tipo === "EDICION";
-  $("#dRegTitulo").textContent = ed ? "Editar asignación" : "Asignar a otro trabajador";
+  $("#dRegTitulo").textContent = ed ? "Editar asignación" : r.libre ? "Asignar equipo" : "Asignar a otro trabajador";
   $("#dRegFicha").innerHTML = `<b>${esc([r.marca,r.modelo].filter(Boolean).join(" ") || "Equipo")}</b> IMEI ${esc(r.imei)}<br>${ed ? "Asignado a" : "Actualmente con"} <b>${esc(r.nombre)}</b> (C.C. ${esc(r.cedula)})`;
   document.querySelectorAll(".soloEd").forEach(el => el.classList.toggle("oculto", !ed));
   document.querySelectorAll(".soloOtro").forEach(el => el.classList.toggle("oculto", ed));
@@ -956,7 +960,7 @@ function pintarPersonal(){
   $("#nPers").textContent = P.lista.length;
   $("#dlPersonal").innerHTML = P.lista.map(p => `<option value="${esc(p.nombre)} · ${esc(p.cedula)}"></option>`).join("");
   const equipo = {};
-  for (const r of S.datos) if (r.vigente && r.cedula) equipo[r.cedula] = [r.marca, r.modelo].filter(Boolean).join(" ") + " · " + r.imei;
+  for (const r of S.datos) if (r.vigente && !r.libre && r.cedula) equipo[r.cedula] = [r.marca, r.modelo].filter(Boolean).join(" ") + " · " + r.imei;
   const qs = norm(P.q).split(/\s+/).filter(Boolean);
   const lista = P.lista.filter(p => { const t = norm(p.nombre + " " + p.cedula + " " + (p.labor||"")); return qs.every(q => t.includes(q)); });
   $("#cuentaP").textContent = `${lista.length} ${lista.length === 1 ? "persona" : "personas"}`;
